@@ -31,29 +31,22 @@ Thank you for helping make **A7s Builder** better! · 感谢你为 **A7s Builder
 
 ### Local Quality Gates (Run Before Opening a PR)
 
+Pick the smallest tier that covers the diff; see [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) for the full matrix, skip rules, and reporting guidance.
+
 ```sh
-set -e
+# Light — docs/copy only (no code/config/assets/tests)
+pnpm verify:light      # release:check + doc/link/README/asset-header root tests
 
-# 1. Release consistency & root tests (generator, docs & anchor checks, runtime hardening)
-pnpm release:check && pnpm test
+# Standard — scoped code changes (scripts/, template/, modules/, website/, tests)
+pnpm verify:standard   # release:check + root tests + website install/test/build
+# Also run website E2E if website UI/runtime or template browser flows changed:
+pnpm --dir website test:e2e
 
-# 2. Website build, unit tests, and E2E (subshell keeps repo root cwd intact)
-(cd website && pnpm install --frozen-lockfile && pnpm test && pnpm build && pnpm test:e2e)
-
-# 3. Generated full-module smoke test (outside the repo; set -e / && stops immediately on any failure)
-# Both Launch renders require Python 3, ffprobe and FFmpeg with libass, libx264, libmp3lame and AAC.
-node --test scripts/media-launch.integration.mjs
-pnpm create:starter --target /tmp/a7s-pr-check --preset launch-assistant --add marketing,media,credit-packs,sandbox
-(
-  set -e
-  cd /tmp/a7s-pr-check
-  pnpm install --frozen-lockfile &&
-  pnpm run lint && pnpm typecheck && pnpm build &&
-  pnpm run test:core && pnpm run test:commerce && pnpm run test:marketing && pnpm run test:sandbox &&
-  STARTER_COMMERCE_FIXTURE="$PWD" pnpm run test:media &&
-  pnpm run deploy:check
-)
+# Release — before any release/tag or large/cross-cutting changes (never relax this gate)
+pnpm verify:release    # standard + website E2E + Launch render integration + full generated-starter smoke
 ```
+
+`pnpm verify:release` runs all three gates: release consistency, root tests, website generation/unit/build/E2E, `scripts/media-launch.integration.mjs`, and a full-module generated starter smoke test in a disposable directory outside the repo. Gate 3 needs Python 3, ffprobe, and FFmpeg with libass, libx264, libmp3lame, and AAC. Report only failed items and summary counts; read large docs such as [START.md](START.md) by section, never whole-file.
 
 ---
 
@@ -83,7 +76,12 @@ pnpm create:starter --target /tmp/a7s-pr-check --preset launch-assistant --add m
 
 ### 提交 PR 前必跑质检
 
-请在提交前完整运行上方英文段列出的 `pnpm release:check`、`pnpm test`、`website/` 测试与生成项目全量 `lint` / `typecheck` / `build` / `test:*` / `deploy:check`。
-完整媒体验收还须在仓库根目录运行 `node --test scripts/media-launch.integration.mjs`，两项渲染测试需要 Python 3、ffprobe 和支持 libass、libx264、libmp3lame 及 AAC 的 FFmpeg。
+请按改动类型选择最小而足够的分级（完整矩阵与跳过规则见 [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md)）：
+
+- **轻量 `pnpm verify:light`**：仅文档/文案改动（无代码、配置、资源或测试变化）。
+- **标准 `pnpm verify:standard`**：`scripts/`、`template/`、`modules/`、`website/` 或测试的局部代码改动；若改到网站界面/运行时或生成项目的浏览器流程，再补跑 `pnpm --dir website test:e2e`。
+- **发布 `pnpm verify:release`**：发版/打 tag 或大范围跨模块改动前必须全量通过（`release:check`、根测试、`website/` 测试构建与 E2E、`scripts/media-launch.integration.mjs`、生成完整模块的 smoke test）；**发布前门禁不得放宽**。
+
+两项 Launch 渲染及完整模块 smoke test 需要 Python 3、ffprobe 和支持 libass、libx264、libmp3lame 及 AAC 的 FFmpeg。只回报失败项与统计数字，不要贴全量日志；大文档（如 [START.md](START.md)）按章节读，不要整篇读。
 
 Need help or reporting a security issue? See [SECURITY.md](SECURITY.md) or email `builder@a7s.ai`.

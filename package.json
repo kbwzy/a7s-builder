@@ -17,11 +17,15 @@
   "packageManager": "pnpm@10.34.5",
   "scripts": {
     "create:starter": "node scripts/create.mjs",
-    "test": "node --test scripts/*.test.mjs",
+    "test": "node --test --test-reporter=dot scripts/*.test.mjs",
     "growth": "node scripts/growth.mjs",
     "release:prepare": "node scripts/release/prepare.mjs",
     "release:notes": "node scripts/release/extract-notes.mjs",
-    "release:check": "node scripts/release/check-changesets.mjs"
+    "release:check": "node scripts/release/check-changesets.mjs",
+    "verify:light": "pnpm release:check && node --test --test-reporter=dot scripts/wish-entry.test.mjs scripts/asset-headers.test.mjs",
+    "verify:standard": "pnpm release:check && pnpm test && pnpm --dir website install --frozen-lockfile && pnpm --dir website test && pnpm --dir website build",
+    "verify:smoke": "set -e; target=$(mktemp -d \"${TMPDIR:-/tmp}/a7s-smoke.XXXXXX\"); trap 'rm -rf \"$target\"' EXIT; node --test --test-reporter=dot scripts/media-launch.integration.mjs; pnpm create:starter --target \"$target\" --preset launch-assistant --add marketing,media,credit-packs,sandbox; pnpm --dir \"$target\" install --frozen-lockfile; pnpm --dir \"$target\" run lint; pnpm --dir \"$target\" typecheck; pnpm --dir \"$target\" build; pnpm --dir \"$target\" run test:core; pnpm --dir \"$target\" run test:commerce; pnpm --dir \"$target\" run test:marketing; pnpm --dir \"$target\" run test:sandbox; STARTER_COMMERCE_FIXTURE=\"$target\" pnpm --dir \"$target\" run test:media; pnpm --dir \"$target\" run deploy:check",
+    "verify:release": "pnpm verify:standard && pnpm --dir website test:e2e && pnpm verify:smoke"
   },
   "engines": {
     "node": ">=24.0.0"

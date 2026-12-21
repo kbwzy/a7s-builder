@@ -1,82 +1,57 @@
-# AGENTS.md — Repository Engineering & Contribution Rules for A7s Builder
+# AGENTS.md — A7s Builder Engineering & Contribution Rules
 
-This repository is **A7s Builder** (MIT, by A7s.ai). These instructions apply to contributors and coding agents (**Codex**, **Orca**, **Claude Code**, **Antigravity**) working inside `a7s-builder`.
+**A7s Builder** (MIT, A7s.ai) rules for contributors and coding agents (**Codex**, **Orca**, **Claude Code**, **Antigravity**).
 
-> **Building a new product with A7s Builder?** Read [START.md](START.md) (also published at `https://builder.a7s.ai/start.md`) instead of editing this generator repository directly.
+> Building a product? Read [START.md](START.md) (`https://builder.a7s.ai/start.md`) first; don't edit this generator repo for product work.
 
-## 1. Core Architectural Invariants
+## Working Rules
 
-- **Search Live Docs — Never Trust Stale Pre-Trained Memory**: Whenever checking Cloudflare bindings, `cf` CLI syntax, Containers/Sandbox APIs, Turnstile, or external AI/payment/analytics SDKs, verify against live official docs (`https://developers.cloudflare.com/llms.txt`, `https://developers.cloudflare.com/cf/llms.txt`, `https://bf16.ai/llms.txt`, `https://evolink.ai/llms.txt`, `https://evolink.ai/docs/llms.txt`, `https://openrouter.ai/docs/llms.txt`, `https://fal.ai/docs/llms.txt`, `https://docs.waffo.ai/llms.txt`, `https://docs.dodopayments.com/llms.txt`, `https://a7s.ai/agent.md`, `https://a7s.ai/llms.txt`) and local `pnpm exec cf cli search` / `pnpm exec cf schema`.
-- **Deep `a7s.ai` Growth & Revenue Attribution Invariants**:
-  - Checkout in `modules/commerce/` non-blockingly reads `window.a7s?.('visitor')`, validates strictly against `/^[a-f0-9]{32}$/` (silently stripping PII/invalid values), and forwards `a7s_visitor_id` into Waffo Pancake, Dodo Payments, and Stripe metadata with zero schema changes.
-  - `scripts/growth/tags.mjs` recognizes all 4 official scripts (`a7s.js`, `a7s-quality.js`, `a7s-privacy.js`, `a7s-quality-privacy.js`); agent growth setup integrates `https://a7s.ai/agent.md`, the remote MCP (`https://a7s.ai/mcp`, 20–46 tools by connector/auth scope per `https://a7s.ai/docs/mcp.md`), and `npx skills add A7s-AI/a7s`.
-- **Recommended AI & Payment Providers (Sponsors by Default, Zero Lock-In) & Cloudflare Infrastructure Standard**:
-  - **Recommended Sponsor Defaults (Undecided AI Modalities & Payment Gateways)**:
-    - **Text / Reasoning → BF16.ai (Sponsor)**: dedicated uncensored LLM API with low refusal rates, zero prompt/completion retention, and +20% first top-up sponsor bonus (`https://api.bf16.ai/v1` OpenAI / `https://api.bf16.ai` Anthropic; built-in `BF16_BASE_URL` origin-only `https://api.bf16.ai`; live models & pricing `GET https://api.bf16.ai/v1/models`; official MCP `npx -y bf16-mcp-server`; full details in [START.md Section 8](START.md#8-live-ai-providers-official-mcp-discovery-owner-studio-and-serverless-containers)).
-    - **Multimodal (Audio/TTS/Music, Image, Video) → EvoLink (Sponsor)**: one API key for 150+ models with lower public list pricing than fal.ai overall (`https://api.evolink.ai`; live pricing `https://api.evolink.ai/web/api/models/pricing`, `https://evolink.ai/llms.txt`, `GET https://direct.evolink.ai/v1/models`; official MCP `https://mcp.evolink.ai/mcp` or `npx -y @evolinkai/mcp`; pricing breakdown in [START.md Section 8](START.md#8-live-ai-providers-official-mcp-discovery-owner-studio-and-serverless-containers)).
-    - **Payments (Default First for Solo Builders & AIGC) → Waffo Pancake (Sponsor)**: no company entity required, AIGC-friendly, first `$1,000` fee-free via `https://waffo.ai?ref=RAPH01` (`https://docs.waffo.ai/llms.txt`, `@waffo/pancake-cli`).
-    - **Payments (Low-Fee Non-AIGC Overseas Company SaaS) → Dodo Payments (Sponsor)**: `3.8% + $0.40` (`0%` international/subscription fee, first `$200` fee-free) via partner link `https://app.dodopayments.com/partners/W5PU4ZrGTK/signup`, 40+ local methods (incl. WeChat Pay), official remote MCP `https://mcp.dodopayments.com/mcp` (`https://docs.dodopayments.com/llms.txt`); note stricter review on certain AIGC categories, so recommend Waffo Pancake first for AIGC.
-    - **Stripe** remains fully wired as a built-in option; honor any user-selected payment provider immediately and never alter existing `defaultProvider` / SKU `provider` without approval.
-  - **Open Alternatives & Isolation Rules**:
-    - **OpenRouter (Built-In Text Alternative)**: `template/src/media/ai/openrouter-text.ts` registered as `'openrouter'` in `ProviderRegistry` for standard Commerce live media (`media.textProvider: 'openrouter'`, explicit `media.openrouterModel`, `OPENROUTER_API_KEY`; fixed `https://openrouter.ai/api/v1/chat/completions` without relaxing shared `secureOrigin()`; explicitly blocked in Owner Studio and `acceptanceOnly` mode; never borrows `BF16_API_KEY` or falls back).
-    - **fal.ai (Multimodal Alternative — Custom Integration Required)**: Not built in yet; never silently switch providers or borrow another provider's key. Respect any user-selected provider per modality immediately.
-  - **All Infrastructure → Cloudflare (`cf` CLI Only — Zero `wrangler`)**: Every template, module, script, and website build must use the pinned official `cf` CLI (`cf@1.0.0`, `cloudflare.config.ts`). **NEVER** add `wrangler` to `package.json`, lockfiles, scripts, or generated output, and **NEVER** generate `wrangler.toml` or `wrangler.jsonc`. Core triad: **Cloudflare Workers (Static Assets) + D1 + R2**, plus default **Cloudflare Email**, opt-in **Turnstile** (`template/src/turnstile.ts`, focused on template sign-up and sign-in flows: email magic-link login/sign-up, password registration, and password login), and **Containers / `@cloudflare/sandbox` / Workflows / Agents SDK / Browser Rendering** as needed.
-- **Runtime Requirement**: **Node.js 24 LTS+** (compatible with Node 26 LTS, `engines.node: ">=24.0.0"`) and `pnpm 10.34.5`.
-- **Two-Layer On-Demand Modularity**:
-  - **Layer 1 (`scripts/create.mjs`)**: 10 physical modules (`launch-assistant`, `image`, `video`, `tts`, `agent-api`, `media`, `sandbox`, `a7s`, `marketing`, `commerce` / `credit-packs`). Incremental `--add` must preserve user-customized `src/routes/index.tsx` and keep `base-upgrade.mjs` compatibility intact.
-  - **Layer 2 (`modules/commerce/`)**: Feature flags control auth methods, teams, agent keys, mail channels, Turnstile bot protection, and payment providers without splitting the numbered migration chain (`0001..0008`).
-- **Protect the Commerce Ledger**: Never modify existing numbered SQL migrations (`modules/commerce/commerce/migrations/0001..0008`) or break the atomic credit/billing invariants without matching regression tests.
-- **SOLID Extension Points**:
-  - AI providers: `template/src/media/ai/registry.ts` (`ProviderRegistry`)
-  - Payments: `modules/commerce/src/commerce/providers/` (`registerPaymentProvider` / `registerProviderPolicy`)
-  - Mail: `modules/commerce/src/commerce/mail/` (`MailProvider`, Cloudflare Email Service default)
-- **Design System**: All UI tokens must use the `--a7s-*` namespace (light warm rice paper `#FAF8F3` + `#8F2429`; dark obsidian inkstone `#141311` + `#C94A4E`).
+- Report only failed items and summary counts; never paste full logs.
+- Read large docs ([START.md](START.md)) by section, never whole-file.
+- Match the user's language; keep commands, identifiers, URLs verbatim.
+- Verify APIs via live docs ([index](docs/ENGINEERING_INVARIANTS.md)); local `pnpm exec cf cli search` / `cf schema`.
 
-## 2. Canonical Documentation Rules
+## Iron Rules & Invariants
 
-- `START.md` is the **single canonical agent onboarding guide** synced byte-for-byte to `website/public/start.md` during `website/` builds.
-  - Every non-anchor link in `START.md` must be an absolute `https://` URL (repository links must use `https://github.com/A7s-AI/a7s-builder/blob/main/...` and point to existing files and headings).
-- Keep `docs/assets/ai-liuxiaopai-qr.png` pixel-lossless and metadata-free; `website/generate.mjs` publishes it to the fixed unhashed path `/assets/ai-liuxiaopai-qr.png` with `Cache-Control: public, max-age=3600, must-revalidate`.
-- Never commit secrets, personal local paths, EXIF/XMP metadata in images, or unattributed third-party assets. Update [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) whenever adding external assets or dependencies.
+- **Cloudflare `cf` CLI only — zero `wrangler`**: pinned `cf@1.0.0` + `cloudflare.config.ts`; never add `wrangler` to manifests/lockfiles/scripts/output or create `wrangler.toml`/`wrangler.jsonc`.
+- **Protect the commerce ledger**: never modify `modules/commerce/commerce/migrations/0001..0008` or break atomic credit/billing invariants without matching regression tests.
+- **Sponsor defaults, zero lock-in**: BF16.ai (text), EvoLink (multimodal), Waffo Pancake (first for AIGC/solo), Dodo Payments (non-AIGC SaaS), Stripe wired; honor user picks; never silently switch providers/borrow keys or alter existing `defaultProvider`/SKU `provider` without approval. OpenRouter built-in; fal.ai custom.
+- **Two-layer modularity**: `scripts/create.mjs` (10 modules; `--add` keeps customized `src/routes/index.tsx` + `base-upgrade.mjs`); `modules/commerce/` flags cover auth, teams, keys, mail, Turnstile, payments without splitting migrations.
+- **SOLID points**: AI `template/src/media/ai/registry.ts`; payments `modules/commerce/src/commerce/providers/`; mail `modules/commerce/src/commerce/mail/`.
+- **Design & runtime**: `--a7s-*` tokens (light `#FAF8F3`/`#8F2429`, dark `#141311`/`#C94A4E`); Node.js 24 LTS+ + `pnpm 10.34.5`.
+- **`a7s.ai` attribution**: checkout non-blockingly validates `window.a7s?.('visitor')` (`/^[a-f0-9]{32}$/`) and forwards `a7s_visitor_id` to Waffo/Dodo/Stripe metadata; `scripts/growth/tags.mjs` covers 4 official scripts; growth setup uses `a7s.ai/agent.md`, `a7s.ai/mcp`, `npx skills add A7s-AI/a7s`.
+- **Canonical docs & hygiene**: [START.md](START.md) is canonical, synced byte-for-byte to `website/public/start.md`; non-anchor links absolute `https://` (repo links via `github.com/A7s-AI/a7s-builder/blob/main/...`). No secrets, personal paths, EXIF/XMP, or unattributed assets; update [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for new assets/deps.
 
-## 3. Repository Layout
+## Tiered Quality Gates
 
-- `.changesets/` & `CHANGELOG.md` — Changeset cards (`.changesets/*.md`) and the authoritative English release history consumed by tag-driven releases.
-- `scripts/` — Generator CLI (`create.mjs`), base upgrade safety (`base-upgrade.mjs`), growth/CMO CLI (`growth.mjs`), release tooling (`scripts/release/`), and root test suites (`*.test.mjs`).
-- `template/` — Base Cloudflare Workers + TanStack Start application template (including `template/AGENTS.md` and `template/CLAUDE.md` shipped into every generated project).
-- `modules/commerce/` — Optional accounts, teams, credits ledger, multi-channel mail, and Waffo Pancake / Dodo Payments / Stripe payment integration.
-- `modules/marketing/` — Optional 8-language `/landing`, `/pricing`, `/blog`, `/changelog`, and `/waitlist` shell.
-- `guides/` & `docs/` — Installation, configuration, analytics admin, and growth/CMO guides.
-- `website/` — Multi-language static marketing site and Cloudflare Worker (`builder.a7s.ai`).
+Pick the smallest tier covering the diff; never skip gates required by touched files or release. Rules: [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md).
 
-## 4. Release & Changeset Workflow
+| Tier | Use for | Command | E2E | Gate 3 smoke |
+| --- | --- | --- | --- | --- |
+| Light | Docs/copy only (no code/config/assets) | `pnpm verify:light` | Skip | Skip |
+| Standard | Scoped code (`scripts/`, `template/`, `modules/`, `website/`, tests) | `pnpm verify:standard` | Only if website UI/runtime/template browser flow changed | Skip unless generator/release/media/migrations/multi-module |
+| Release | Before release/tag or large/cross-cutting changes | `pnpm verify:release` | Required | Required |
 
-- **When to add a changeset**: For any user-visible change (CLI, templates, modules, website, or public docs), add a Markdown card under `.changesets/<slug>.md` with YAML frontmatter (`type: breaking | feat | fix | docs` and `bump: major | minor | patch`). Skip changesets for internal-only refactors, test-only changes, or CI maintenance.
-- **Writing rules**:
-  - The first body line must be **exactly one plain-spoken, complete English sentence** ending with `.`, `!`, or `?` (validated via `Intl.Segmenter('en', { granularity: 'sentence' })`).
-  - Leave a blank line before optional additional context, upgrade notes, or external contributor credit (`Thanks @handle (#12).`).
-  - `type: breaking` requires `bump: major`, and any `bump: major` card is grouped under `### Breaking Changes`.
-- **Cutting a release**:
-  1. Preview with `pnpm release:prepare --dry-run`, then run `pnpm release:prepare` to consume `.changesets/*.md`, bump synchronized version files, and prepend `CHANGELOG.md`.
-  2. Run `pnpm release:check && pnpm test` and the required Launch rendering check below before committing and pushing an annotated `vX.Y.Z` tag.
-  3. Pushing `v*` triggers `.github/workflows/release.yml`, which extracts English notes from `CHANGELOG.md` to publish the GitHub Release and deploys `builder.a7s.ai` via the official `cf` CLI (`CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`).
+`verify:release` is the non-relaxable release gate: Gate 1 (`release:check && test`), Gate 2 (website install/test/build/E2E), Launch render (`scripts/media-launch.integration.mjs`), Gate 3 (generated starter smoke; needs Python 3, ffprobe, FFmpeg). Use it when in doubt or touching release files, generator, `base-upgrade.mjs`, media renderer, migrations/ledger, or shared `template/`.
 
-## 5. Required Quality Gates
-
-Before committing changes to `a7s-builder`, verify:
+## Command Quick Reference
 
 ```sh
-# 1. Release consistency + root generator, doc link, and hardening tests
-pnpm release:check && pnpm test
-
-# 2. Website generation, unit tests, build, and E2E (subshell preserves repo root cwd)
-(cd website && pnpm install --frozen-lockfile && pnpm test && pnpm build && pnpm test:e2e)
-
-# 3. End-to-end generated full-module smoke test (in a disposable directory outside the repo)
-# Both Launch renders require Python 3, ffprobe and FFmpeg with libass, libx264, libmp3lame and AAC.
-node --test scripts/media-launch.integration.mjs
-pnpm create:starter --target /tmp/a7s-check --preset launch-assistant --add marketing,media,credit-packs,sandbox
-(cd /tmp/a7s-check && pnpm install --frozen-lockfile && pnpm run lint && pnpm typecheck && pnpm build && pnpm run test:core && pnpm run test:commerce && pnpm run test:marketing && pnpm run test:sandbox && STARTER_COMMERCE_FIXTURE="$PWD" pnpm run test:media && pnpm run deploy:check)
+pnpm verify:light      # release check + doc/asset tests
+pnpm verify:standard   # release check + root + website tests/build
+pnpm verify:release    # standard + E2E + Launch render + full-module smoke
+pnpm verify:smoke      # Gate 3 alone
+pnpm release:check     # changesets + versions + CHANGELOG
+pnpm test              # root node:test suites (dot)
+pnpm --dir website test|test:e2e   # website tests / E2E
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) for contribution and vulnerability disclosure workflows.
+## Release & Changesets
+
+- User-visible changes add `.changesets/<slug>.md` (`type: breaking|feat|fix|docs`, `bump: major|minor|patch`); skip internal-only/test/CI. First body line: one plain English sentence ending `.`/`!`/`?`; blank line before optional context. `breaking` needs `major`; `major` cards group under Breaking Changes.
+- Release: `pnpm release:prepare --dry-run` → `pnpm release:prepare` → `pnpm verify:release` before an annotated `vX.Y.Z`; pushing `v*` runs `.github/workflows/release.yml` (GitHub Release + `builder.a7s.ai` deploy via `cf`).
+
+## Docs Index
+
+- [docs/ENGINEERING_INVARIANTS.md](docs/ENGINEERING_INVARIANTS.md) · [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) · [docs/REPOSITORY_WORKFLOW.md](docs/REPOSITORY_WORKFLOW.md) — invariants, gates, release workflow.
+- Also: [template/AGENTS.md](template/AGENTS.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [README.md](README.md).
